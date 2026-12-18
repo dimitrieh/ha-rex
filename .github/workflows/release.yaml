@@ -230,6 +230,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    outputs:
+      oid: ${{ steps.commit.outputs.oid }}
     env:
       VERSION: ${{ needs.check.outputs.version }}
       REX_VERSION: ${{ needs.check.outputs.rex_version }}
@@ -247,6 +249,7 @@ jobs:
       # a rule that requires signed commits. expectedHeadOid refuses the commit
       # if the branch moved since this run checked it out.
       - name: Commit
+        id: commit
         env:
           WRITTEN: ${{ steps.rex.outputs.version }}
           WRITTEN_REX: ${{ steps.rex.outputs.rex_version }}
@@ -257,7 +260,7 @@ jobs:
             echo "Rex moved on from $REX_VERSION to $WRITTEN_REX during this run; the next run handles it" >&2
             exit 1
           fi
-          jq -n \
+          oid="$(jq -n \
             --arg repository "$GITHUB_REPOSITORY" \
             --arg branch "$GITHUB_REF_NAME" \
             --arg head "$(git rev-parse HEAD)" \
@@ -279,4 +282,44 @@ jobs:
                   }
                 }
               }
-            }' | gh api graphql --input -
+            }' | gh api graphql --input - --jq '.data.createCommitOnBranch.commit.oid')"
+          echo "committed $oid"
+          echo "oid=$oid" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Publish the GitHub release
+    needs: [lint, check, build, commit]
+    # Every version of the app gets a GitHub release, once: the first run that
+    # built that version and found no release for it creates one. That covers
+    # a new Rex release, where it points at the commit made above, and a
+    # version raised by hand. Home Assistant does not read releases; they are
+    # there for people who watch the repository.
+    if: >-
+      always()
+      && needs.lint.result == 'success'
+      && needs.check.result == 'success'
+      && (
+        needs.commit.result == 'success'
+        || (needs.commit.result == 'skipped' && needs.build.result == 'success')
+      )
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Create the release if this version has none
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+          REX_VERSION: ${{ needs.check.outputs.rex_version }}
+          SHA: ${{ needs.commit.outputs.oid || github.sha }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "$tag already has a release"
+            exit 0
+          fi
+          gh release create "$tag" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SHA" \
+            --title "$tag" \
+            --notes "Holds Rex ${REX_VERSION%-r*}. Home Assistant offers this version as an update to the app."

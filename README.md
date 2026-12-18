@@ -71,6 +71,7 @@ on demand. Each run:
 3. Builds the image for each architecture as a test, and checks that it holds
    that Rex version. A daily run with nothing new only builds on Mondays.
 4. Commits the new version. Home Assistant then shows the update.
+5. Creates a GitHub release for the version, such as `v1.0.2`, if it has none.
 
 The image holds exactly the Rex version in `rex/Dockerfile`. Rex's apk
 repository only lists its latest release, so from a new Rex release until the
