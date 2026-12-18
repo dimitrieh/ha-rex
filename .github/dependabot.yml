@@ -1,0 +1,27 @@
+# Opens a pull request when one of these has a newer version:
+#
+# - the actions the workflows use, which are pinned to a commit
+# - the Alpine base image of the app, which is pinned to a digest
+#
+# A new version of an action has to be a week old first, so that one that is
+# pulled again shortly after its release does not reach a pull request. That
+# wait may not apply to a new digest of the same Alpine version, or to a
+# security update, so read each pull request before merging it.
+#
+# Rex itself is handled by the release workflow. The Home Assistant CLI in
+# rex/Dockerfile is raised by hand, with its two checksums.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: docker
+    directory: /rex
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

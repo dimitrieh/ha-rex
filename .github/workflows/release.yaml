@@ -1,0 +1,282 @@
+name: Release
+
+# Keeps rex/config.yaml in step with Rex, and never commits a version that
+# does not build.
+#
+# Every run lints the repository (lint.yaml) and asks Rex's apk repository for
+# its latest release (scripts/update-rex.sh). When there is something new to
+# build, it builds the image for each architecture and checks that it holds
+# the Rex version it should. Only after that does it commit a new version, so
+# Home Assistant never offers an update that fails.
+#
+# Home Assistant builds the app on the device, so the images built here are a
+# test and are thrown away. With an "image" line in rex/config.yaml, the
+# workflow publishes them to that registry instead, before it commits, and
+# Home Assistant downloads them.
+#
+# It runs once a day, on a change to the app, and on demand.
+#
+# GitHub pauses scheduled workflows in a repository with no activity for 60
+# days. Turn the workflow on again under Actions if that happens.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  push:
+    branches:
+      - main
+    paths:
+      - "rex/**"
+      - "scripts/**"
+      - ".github/workflows/release.yaml"
+  workflow_dispatch:
+    inputs:
+      first_publish:
+        description: "Publish the image although the registry cannot say whether it exists (first publish only)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    # "./" is the documented form for a workflow in the same repository.
+    # zizmor suggests a newer "$/" form, which actionlint does not accept.
+    uses: ./.github/workflows/lint.yaml # zizmor: ignore[self-repository]
+
+  check:
+    name: Check versions
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      updated: ${{ steps.rex.outputs.updated }}
+      version: ${{ steps.rex.outputs.version }}
+      rex_version: ${{ steps.rex.outputs.rex_version }}
+      image: ${{ steps.image.outputs.image }}
+      build: ${{ steps.image.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check for a new Rex release
+        id: rex
+        run: scripts/update-rex.sh
+
+      - name: Read the image name
+        id: name
+        run: |
+          image="$(sed -n 's/^image: "\(.*\)"$/\1/p' rex/config.yaml)"
+          # An image line in another form, such as without the quotes, would
+          # be read as "no image" here while Home Assistant does read it.
+          if [ -z "$image" ] && grep -q '^image:' rex/config.yaml; then
+            echo 'write the image line in rex/config.yaml as: image: "registry/name"' >&2
+            exit 1
+          fi
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: steps.name.outputs.image != ''
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Decide whether to build
+        id: image
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          VERSION: ${{ steps.rex.outputs.version }}
+          UPDATED: ${{ steps.rex.outputs.updated }}
+          FIRST_PUBLISH: ${{ inputs.first_publish }}
+        run: |
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          if [ -z "$IMAGE" ]; then
+            # Nothing is published, so there is nothing to compare with. Build
+            # as a test when Rex has a new release, on every change and manual
+            # run, and on Mondays, so that a build that broke without a new
+            # Rex release, such as through a renamed Alpine package, shows up
+            # as a failed run within a week.
+            if [ -n "$UPDATED" ] || [ "$GITHUB_EVENT_NAME" != "schedule" ] || [ "$(date -u +%u)" = 1 ]; then
+              echo "build=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "build=false" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+          # Only a clear "there is no such image" starts a build. Any other
+          # failure, such as an outage, a rate limit or a refused login, stops
+          # the run, because a build would overwrite a version that is already
+          # published. If the registry refuses to answer before the package
+          # exists at all, run the workflow by hand with "first_publish".
+          if output="$(docker buildx imagetools inspect "$IMAGE:$VERSION" 2>&1)"; then
+            echo "$IMAGE:$VERSION exists"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          elif [ "$FIRST_PUBLISH" = "true" ] || printf '%s' "$output" | grep -Eqi 'not found|manifest unknown|name unknown'; then
+            echo "$IMAGE:$VERSION is missing"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "could not tell whether $IMAGE:$VERSION exists:" >&2
+            printf '%s\n' "$output" >&2
+            exit 1
+          fi
+
+  build:
+    name: Build ${{ matrix.arch }}
+    needs: [lint, check]
+    if: needs.check.outputs.build == 'true'
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ needs.check.outputs.image || 'local/ha-rex' }}:${{ needs.check.outputs.version }}-${{ matrix.arch }}
+      REX_VERSION: ${{ needs.check.outputs.rex_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: needs.check.outputs.image != ''
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: rex
+          load: true
+          provenance: false
+          tags: ${{ env.TAG }}
+          build-args: |
+            REX_VERSION=${{ needs.check.outputs.rex_version }}
+            BUILD_ARCH=${{ matrix.arch }}
+            BUILD_VERSION=${{ needs.check.outputs.version }}
+          labels: |
+            io.hass.version=${{ needs.check.outputs.version }}
+            io.hass.type=app
+            io.hass.arch=${{ matrix.arch }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+
+      # The image has to hold the Rex version that its version says.
+      - name: Check the Rex version in the image
+        run: |
+          want="rex ${REX_VERSION%-r*}"
+          got="$(docker run --rm --entrypoint rex "$TAG" version | head -n 1)"
+          echo "want: $want, got: $got"
+          [ "$got" = "$want" ]
+
+      - name: Push
+        if: needs.check.outputs.image != ''
+        run: docker push "$TAG"
+
+  publish:
+    name: Publish the image
+    needs: [check, build]
+    if: needs.check.outputs.image != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    env:
+      IMAGE: ${{ needs.check.outputs.image }}:${{ needs.check.outputs.version }}
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Join the two architectures under one tag
+        run: docker buildx imagetools create --tag "$IMAGE" "$IMAGE-amd64" "$IMAGE-aarch64"
+
+  commit:
+    name: Commit the new version
+    needs: [check, build, publish]
+    # Runs when Rex has a new release and either this run built it, and
+    # published it if there is an image to publish, or nothing needed building
+    # because an earlier run published the image and then failed to commit.
+    # Never after a failed build.
+    if: >-
+      always()
+      && needs.check.result == 'success'
+      && needs.check.outputs.updated != ''
+      && (
+        needs.check.outputs.build == 'false'
+        || (
+          needs.build.result == 'success'
+          && (needs.check.outputs.image == '' || needs.publish.result == 'success')
+        )
+      )
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      REX_VERSION: ${{ needs.check.outputs.rex_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Write the new version
+        id: rex
+        run: scripts/update-rex.sh
+
+      # The commit is made through GitHub's API and not with git, because
+      # GitHub signs the commits its API makes. They show as Verified and pass
+      # a rule that requires signed commits. expectedHeadOid refuses the commit
+      # if the branch moved since this run checked it out.
+      - name: Commit
+        env:
+          WRITTEN: ${{ steps.rex.outputs.version }}
+          WRITTEN_REX: ${{ steps.rex.outputs.rex_version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Only commit exactly what this run built.
+          if [ "$WRITTEN" != "$VERSION" ] || [ "$WRITTEN_REX" != "$REX_VERSION" ]; then
+            echo "Rex moved on from $REX_VERSION to $WRITTEN_REX during this run; the next run handles it" >&2
+            exit 1
+          fi
+          jq -n \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg branch "$GITHUB_REF_NAME" \
+            --arg head "$(git rev-parse HEAD)" \
+            --arg headline "Update Rex to $VERSION" \
+            --arg dockerfile "$(base64 -w 0 rex/Dockerfile)" \
+            --arg config "$(base64 -w 0 rex/config.yaml)" \
+            '{
+              query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid url } } }",
+              variables: {
+                input: {
+                  branch: { repositoryNameWithOwner: $repository, branchName: $branch },
+                  expectedHeadOid: $head,
+                  message: { headline: $headline },
+                  fileChanges: {
+                    additions: [
+                      { path: "rex/Dockerfile", contents: $dockerfile },
+                      { path: "rex/config.yaml", contents: $config }
+                    ]
+                  }
+                }
+              }
+            }' | gh api graphql --input -

@@ -1,0 +1,16 @@
+configuration:
+  hostname:
+    name: "Tailscale device name"
+    description: "The name Rex gets on your tailnet. Its address is https://<name>.<your tailnet>.ts.net."
+  auth_key:
+    name: "Tailscale auth key"
+    description: "A one-time auth key with a short expiry, used only for the first sign-in. Leave it empty to sign in with the link in the log. Clear it once Rex is signed in: sessions can read it while it is set."
+  tag:
+    name: "Tailscale tag"
+    description: "Optional, such as tag:homeassistant. It only applies when the device signs in. A tagged device has no owner, so the app only starts with a tag when the option below is on."
+  allow_tailnet_members:
+    name: "Let in tailnet members"
+    description: "Off: only the Tailscale account that owns the device gets in. On: every tailnet member that your tailnet's ACLs allow to reach the device gets a root shell. A tagged device needs this."
+  log_level:
+    name: "Log level"
+    description: "How much Rex writes to the app's log. Use debug when something goes wrong. The Tailscale sign-in link only shows at info or debug."

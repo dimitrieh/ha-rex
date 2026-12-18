@@ -1,0 +1,10 @@
+extends: default
+
+rules:
+  document-start: disable
+  line-length: disable
+  # GitHub's workflow files use the key "on".
+  truthy:
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
