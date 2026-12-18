@@ -47,8 +47,10 @@ when Rex re-releases a package (`1.0.2-r1`), it writes the next revision too.
 
 The workflow can also publish the images it builds, so that Home Assistant
 downloads them instead of building. That is off, because it would
-redistribute Rex, which is proprietary and has no published licence yet. To
-turn it on, add an `image` line to `rex/config.yaml`, as the comment there
+redistribute Rex, which is proprietary and has no published licence yet:
+Superlogical lists its EULA as
+[in progress](https://www.superlogical.com/rex/docs/security/adopt-rex-at-work).
+To turn it on, add an `image` line to `rex/config.yaml`, as the comment there
 shows. The package on ghcr.io starts out private: make it public once, under
 the package's settings on GitHub, or Home Assistant cannot download it.
 
