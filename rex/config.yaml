@@ -7,7 +7,8 @@ url: "https://github.com/dimitrieh/ha-rex"
 # device. With a line such as
 #   image: "ghcr.io/dimitrieh/ha-rex"
 # the release workflow publishes images there and Home Assistant downloads
-# them. Only add it once Rex's licence allows redistributing Rex.
+# them. That redistributes Rex: its EULA, https://www.superlogical.com/terms,
+# forbids doing so for commercial purposes or gains, so keep the images free.
 arch:
   - aarch64
   - amd64

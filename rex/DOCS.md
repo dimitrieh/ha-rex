@@ -94,6 +94,13 @@ the sessions and their history afterwards, each with a new shell.
 To configure Rex itself, put an `init.lua` in this app's configuration folder
 (`/config/init.lua` in a session) and restart the app.
 
+## Licence
+
+Rex is proprietary software from Superlogical. This app downloads it to your
+device when Home Assistant builds the image. By installing the app you accept
+Rex's [End User License Agreement](https://www.superlogical.com/terms). The
+app itself is an unofficial project under the MIT License.
+
 ## Removing the app
 
 Removing the app with its data removes the Tailscale login. The device stays in
