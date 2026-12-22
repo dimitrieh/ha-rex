@@ -189,9 +189,28 @@ jobs:
           echo "want: $want, got: $got"
           [ "$got" = "$want" ]
 
+      # The same build again, which comes out of the builder's cache, this
+      # time sent to the registry. Buildx pushes it itself: a "docker push" of
+      # the loaded image failed on ghcr.io with "unknown blob".
       - name: Push
         if: needs.check.outputs.image != ''
-        run: docker push "$TAG"
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: rex
+          push: true
+          provenance: false
+          tags: ${{ env.TAG }}
+          build-args: |
+            REX_VERSION=${{ needs.check.outputs.rex_version }}
+            BUILD_ARCH=${{ matrix.arch }}
+            BUILD_VERSION=${{ needs.check.outputs.version }}
+          labels: |
+            io.hass.version=${{ needs.check.outputs.version }}
+            io.hass.type=app
+            io.hass.arch=${{ matrix.arch }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.title=Rex for Home Assistant
+            org.opencontainers.image.description=Unofficial Home Assistant app that runs Rex. The image holds Rex, proprietary software of Superlogical, under its End User License Agreement at https://www.superlogical.com/terms
 
   publish:
     name: Publish the image
