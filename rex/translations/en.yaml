@@ -1,4 +1,7 @@
 configuration:
+  tailscale:
+    name: "Tailscale"
+    description: "On: Rex joins your tailnet as its own device, and only people Tailscale has identified get in. This is the recommended way to reach Rex. Turn it off only if you use the HTTP listener below instead."
   hostname:
     name: "Tailscale device name"
     description: "The name Rex gets on your tailnet. Its address is https://<name>.<your tailnet>.ts.net."
@@ -11,6 +14,17 @@ configuration:
   allow_tailnet_members:
     name: "Let in tailnet members"
     description: "Off: only the Tailscale account that owns the device gets in. On: every tailnet member that your tailnet's ACLs allow to reach the device gets a root shell. A tagged device needs this."
+  http_listener:
+    name: "HTTP listener without sign-in"
+    description: "Off by default. On: Rex also listens on port 7297 over plain HTTP, with no sign-in and no encryption. Everyone who can reach that port gets a root shell. Other apps on this device can reach it right away. Your network can reach it once you also give the port a host port under Network. Only do this on a network where you trust every device."
+  channel:
+    name: "Rex release channel"
+    description: "stable: the Rex release that comes with this version of the app. preview or snapshot: on every start, the app downloads the latest Rex from that channel, if it is newer. Those releases have not been tested with this app."
+  max_sessions:
+    name: "Maximum sessions"
+    description: "Rex refuses new sessions once it holds this many. 0 means no limit."
   log_level:
     name: "Log level"
     description: "How much Rex writes to the app's log. Use debug when something goes wrong. The Tailscale sign-in link only shows at info or debug."
+network:
+  "7297/tcp": "Rex over plain HTTP, without sign-in. Only works with the option 'HTTP listener without sign-in' on."

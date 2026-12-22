@@ -1,14 +1,14 @@
 name: "Rex"
-version: "1.0.1"
+version: "1.0.1.1"
 slug: "rex"
 description: "Rex terminal server for Home Assistant, reachable over your tailnet"
 url: "https://github.com/dimitrieh/ha-rex"
-# There is no "image" line, so Home Assistant builds the Dockerfile on the
-# device. With a line such as
-#   image: "ghcr.io/dimitrieh/ha-rex"
-# the release workflow publishes images there and Home Assistant downloads
-# them. That redistributes Rex: its EULA, https://www.superlogical.com/terms,
-# forbids doing so for commercial purposes or gains, so keep the images free.
+# The release workflow publishes the images there, and Home Assistant downloads
+# them. Without this line, Home Assistant builds the Dockerfile on the device,
+# and the workflow only builds as a test. The images hold Rex, and its EULA,
+# https://www.superlogical.com/terms, forbids distributing Rex for commercial
+# purposes or gains, so they have to stay free of charge.
+image: "ghcr.io/dimitrieh/ha-rex"
 arch:
   - aarch64
   - amd64
@@ -36,17 +36,31 @@ map:
     read_only: false
   - type: backup
     read_only: false
+# Rex's HTTP listener, which has no sign-in. Rex only listens on it with the
+# "http_listener" option on. Other containers on the device can then reach it.
+# The network can only reach it once the user also fills in a host port under
+# the app's Network settings.
+ports:
+  "7297/tcp": null
 # Every option has a default, so that the form shows all of them. An empty
 # auth key or tag means "not set".
 options:
+  tailscale: true
   hostname: "ha-rex"
   auth_key: ""
   tag: ""
   allow_tailnet_members: false
+  http_listener: false
+  channel: "stable"
+  max_sessions: 64
   log_level: "info"
 schema:
+  tailscale: bool
   hostname: "match(^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$)"
   auth_key: password
   tag: "match(^(tag:[a-zA-Z][a-zA-Z0-9-]*)?$)"
   allow_tailnet_members: bool
+  http_listener: bool
+  channel: "list(stable|preview|snapshot)"
+  max_sessions: "int(0,)"
   log_level: "list(debug|info|warn|error)"

@@ -3,11 +3,11 @@
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # The Rex release this app holds. scripts/update-rex.sh raises it when Rex
-# publishes a new one. The build installs exactly this version, so a device
-# never runs a Rex that the release workflow has not built and checked. Rex's
-# apk repository only lists its latest release, so between a new Rex release
-# and the commit that raises this line, the build fails and the installed app
-# keeps running.
+# publishes a new one. The build installs exactly this version, so on the
+# stable channel, the default, a device never runs a Rex that the release
+# workflow has not built and checked. Rex's stable apk repository only lists
+# its latest release, so between a new Rex release and the commit that raises
+# this line, a build of this file fails.
 ARG REX_VERSION=1.0.1-r0
 
 # The Home Assistant CLI (`ha`), pinned by checksum per architecture.

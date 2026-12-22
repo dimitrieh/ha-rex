@@ -4,7 +4,7 @@
 # It reads the version Rex's apk repository offers for every architecture the
 # app supports. When all of them offer the same version and it is newer than
 # the one in rex/Dockerfile, it writes that version to rex/Dockerfile and
-# rex/config.yaml.
+# rex/config.yaml, and adds a section for it to rex/CHANGELOG.md.
 #
 # It prints three lines, and appends them to $GITHUB_OUTPUT when that is set:
 #
@@ -19,6 +19,8 @@ ROOT="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 REPO="https://pkgs.superlogical.com/rex/apk/stable"
 DOCKERFILE="$ROOT/rex/Dockerfile"
 CONFIG="$ROOT/rex/config.yaml"
+CHANGELOG="$ROOT/rex/CHANGELOG.md"
+NOTES="https://www.superlogical.com/rex/changelog"
 
 # offered ARCH prints the rex version in the repository's index for ARCH, such
 # as 1.0.1-r0.
@@ -112,6 +114,30 @@ rm -f "$DOCKERFILE.bak" "$CONFIG.bak"
 
 if [ "$(pinned_rex)" != "$latest" ] || [ "$(app_version)" != "$new_version" ]; then
 	echo "could not write the new version" >&2
+	exit 1
+fi
+
+# The changelog gets a section for the new version, above the newest one. Home
+# Assistant shows the changelog next to the update. Rex's own release notes
+# have an anchor for each server release, such as #server-1.0.2.
+rex_release="${latest%-r*}"
+awk -v version="$new_version" -v rex="$rex_release" -v notes="$NOTES" '
+	function section() {
+		print "## " version
+		print ""
+		print "- Rex " rex ". See"
+		print "  [Rex\047s release notes](" notes "#server-" rex ")."
+		print ""
+		done = 1
+	}
+	/^## / && !done { section() }
+	{ print }
+	END { if (!done) { print ""; section() } }
+' "$CHANGELOG" > "$CHANGELOG.new"
+mv "$CHANGELOG.new" "$CHANGELOG"
+
+if ! grep -qx "## $new_version" "$CHANGELOG"; then
+	echo "could not write the changelog" >&2
 	exit 1
 fi
 

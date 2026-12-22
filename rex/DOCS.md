@@ -1,18 +1,22 @@
 # Rex
 
 Runs a [Rex](https://www.superlogical.com/rex/docs) terminal server inside Home
-Assistant. Rex joins your tailnet as its own device, so you reach it from Rex
-on your Mac or iPhone without opening a port. It does not use the Tailscale
-app.
+Assistant. By default Rex joins your tailnet as its own device, so you reach
+it from Rex on your Mac or iPhone without opening a port. It does not use the
+Tailscale app.
 
 ## Security
 
-This app exposes Rex only over your tailnet, through Rex's built-in Tailscale.
-It opens no port on Home Assistant and does not use the host's network. Do not
-put it behind a proxy, a port forward, or Tailscale Funnel. Rex's
+As installed, this app exposes Rex only over your tailnet, through Rex's
+built-in Tailscale. It opens no port on Home Assistant and does not use the
+host's network. Do not put it behind a proxy, a port forward, or Tailscale
+Funnel. Rex's
 [Remote Access](https://www.superlogical.com/rex/docs/linux/remote-access)
 documentation describes how Rex decides who gets in, and the risks of other
 ways to reach a Rex server.
+
+The [HTTP listener](#without-tailscale) is the exception. It is off, and has
+no sign-in at all when you turn it on.
 
 Anyone who can connect has a root shell with the access listed under
 [What a session can reach](#what-a-session-can-reach). Treat that as full
@@ -39,15 +43,20 @@ and while the option is set, every session can read the key.
 
 ## Options
 
-| Option                 | Default  | What it does                                                         |
-| ---------------------- | -------- | -------------------------------------------------------------------- |
-| Tailscale device name  | `ha-rex` | The name of the device on your tailnet, and the start of its address |
-| Tailscale auth key     | empty    | Signs the device in on the first start, without a browser            |
-| Tailscale tag          | empty    | Signs the device in as a tagged device, such as `tag:homeassistant`  |
-| Let in tailnet members | off      | Lets in more than the device's owner. See below                      |
-| Log level              | `info`   | How much Rex writes to the log                                       |
+| Option                        | Default  | What it does                                                         |
+| ----------------------------- | -------- | -------------------------------------------------------------------- |
+| Tailscale                     | on       | Rex joins your tailnet as its own device                             |
+| Tailscale device name         | `ha-rex` | The name of the device on your tailnet, and the start of its address |
+| Tailscale auth key            | empty    | Signs the device in on the first start, without a browser            |
+| Tailscale tag                 | empty    | Signs the device in as a tagged device, such as `tag:homeassistant`  |
+| Let in tailnet members        | off      | Lets in more than the device's owner. See below                      |
+| HTTP listener without sign-in | off      | Rex also listens on port 7297, for everyone who can reach it         |
+| Rex release channel           | `stable` | Which Rex release runs. See below                                    |
+| Maximum sessions              | `64`     | Rex refuses new sessions beyond this number. `0` means no limit      |
+| Log level                     | `info`   | How much Rex writes to the log                                       |
 
-A change to an option applies when you restart the app.
+A change to an option applies when you restart the app. The app does not start
+with both **Tailscale** and **HTTP listener without sign-in** off.
 
 ## Who can connect
 
@@ -63,6 +72,45 @@ The tag only applies when the device signs in. To tag a device that is already
 signed in, remove it in the Tailscale admin console, remove the app's data, and
 sign in again with the tag set. Do not turn on **Let in tailnet members** for a
 device that still has an owner, unless you mean to let those people in.
+
+## Without Tailscale
+
+Rex can also listen on a port on your own network, over plain HTTP. Rex has
+no sign-in of its own there, and nothing is encrypted: everyone who can reach
+the port gets a root shell with the access listed under
+[What a session can reach](#what-a-session-can-reach). That includes every
+device on your network, and the internet if the port is forwarded. Only use it
+on a network where you trust every device.
+
+It takes two steps to open it to your network:
+
+1. On the **Configuration** tab, turn on **HTTP listener without sign-in**.
+2. Under **Network** on the same tab, turn on **Show disabled ports**, give
+   port `7297/tcp` a host port, such as `7297`, and restart the app.
+
+After the first step alone, your network cannot reach the port, but Home
+Assistant itself and the other apps on the device already can.
+
+Then add the host on your Mac:
+
+```sh
+rex hosts add ha http://homeassistant.local:7297
+```
+
+You can use it next to Tailscale, or turn **Tailscale** off and use it alone.
+
+## Rex release channel
+
+On `stable`, the app runs the Rex release that came with this version of the
+app. That release was built and checked together with the app.
+
+On `preview` or `snapshot`, the app downloads the latest Rex from that channel
+each time it starts, and runs it if it is newer than the one that came with
+the app. A channel may hold nothing newer; the log shows which Rex started.
+That needs an internet connection at start; without one, the release
+in the app runs. Those releases are Superlogical's test versions and have not
+been tried with this app. Going back to `stable` puts an older Rex in front of
+sessions that a newer one saved, which may not restore.
 
 ## What a session can reach
 
@@ -96,8 +144,8 @@ To configure Rex itself, put an `init.lua` in this app's configuration folder
 
 ## Licence
 
-Rex is proprietary software from Superlogical. This app downloads it to your
-device when Home Assistant builds the image. By installing the app you accept
+Rex is proprietary software from Superlogical. It is part of the image that
+Home Assistant downloads for this app. By installing the app you accept
 Rex's [End User License Agreement](https://www.superlogical.com/terms). The
 app itself is an unofficial project under the MIT License.
 

@@ -7,12 +7,13 @@ name: Release
 # its latest release (scripts/update-rex.sh). When there is something new to
 # build, it builds the image for each architecture and checks that it holds
 # the Rex version it should. Only after that does it commit a new version, so
-# Home Assistant never offers an update that fails.
+# Home Assistant never offers a new Rex release that fails. A version raised
+# by hand is on the branch before its image exists, for a few minutes.
 #
-# Home Assistant builds the app on the device, so the images built here are a
-# test and are thrown away. With an "image" line in rex/config.yaml, the
-# workflow publishes them to that registry instead, before it commits, and
-# Home Assistant downloads them.
+# rex/config.yaml has an "image" line, so the workflow publishes the images it
+# builds to that registry, before it commits, and Home Assistant downloads
+# them. Without that line, Home Assistant builds the app on the device, and
+# the images built here are a test and are thrown away.
 #
 # It runs once a day, on a change to the app, and on demand.
 #
@@ -177,6 +178,8 @@ jobs:
             io.hass.type=app
             io.hass.arch=${{ matrix.arch }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.title=Rex for Home Assistant
+            org.opencontainers.image.description=Unofficial Home Assistant app that runs Rex. The image holds Rex, proprietary software of Superlogical, under its End User License Agreement at https://www.superlogical.com/terms
 
       # The image has to hold the Rex version that its version says.
       - name: Check the Rex version in the image
@@ -267,6 +270,7 @@ jobs:
             --arg headline "Update Rex to $VERSION" \
             --arg dockerfile "$(base64 -w 0 rex/Dockerfile)" \
             --arg config "$(base64 -w 0 rex/config.yaml)" \
+            --arg changelog "$(base64 -w 0 rex/CHANGELOG.md)" \
             '{
               query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid url } } }",
               variables: {
@@ -277,7 +281,8 @@ jobs:
                   fileChanges: {
                     additions: [
                       { path: "rex/Dockerfile", contents: $dockerfile },
-                      { path: "rex/config.yaml", contents: $config }
+                      { path: "rex/config.yaml", contents: $config },
+                      { path: "rex/CHANGELOG.md", contents: $changelog }
                     ]
                   }
                 }
@@ -288,19 +293,26 @@ jobs:
 
   release:
     name: Publish the GitHub release
-    needs: [lint, check, build, commit]
+    needs: [lint, check, build, publish, commit]
     # Every version of the app gets a GitHub release, once: the first run that
     # built that version and found no release for it creates one. That covers
     # a new Rex release, where it points at the commit made above, and a
-    # version raised by hand. Home Assistant does not read releases; they are
-    # there for people who watch the repository.
+    # version raised by hand. Never for a version whose image was not
+    # published, or for a new Rex release that was not committed. Home
+    # Assistant does not read releases; they are there for people who watch
+    # the repository.
     if: >-
       always()
       && needs.lint.result == 'success'
       && needs.check.result == 'success'
       && (
         needs.commit.result == 'success'
-        || (needs.commit.result == 'skipped' && needs.build.result == 'success')
+        || (
+          needs.commit.result == 'skipped'
+          && needs.check.outputs.updated == ''
+          && needs.build.result == 'success'
+          && (needs.check.outputs.image == '' || needs.publish.result == 'success')
+        )
       )
     runs-on: ubuntu-24.04
     permissions:
