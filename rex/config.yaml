@@ -1,5 +1,5 @@
 name: "Rex"
-version: "1.0.1.1"
+version: "1.0.1.2"
 slug: "rex"
 description: "Rex server for Home Assistant, reachable over your tailnet"
 url: "https://github.com/dimitrieh/ha-rex"

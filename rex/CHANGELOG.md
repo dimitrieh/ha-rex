@@ -3,6 +3,11 @@
 The app's version is the Rex release it holds. A fourth number, as in
 `1.0.1.1`, marks a change to the app itself.
 
+## 1.0.1.2
+
+- The app's description says "Rex server" instead of "Rex terminal server".
+  Nothing else changed.
+
 ## 1.0.1.1
 
 - Home Assistant now downloads a ready-made image instead of building one on
