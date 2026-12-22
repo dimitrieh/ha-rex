@@ -1,7 +1,7 @@
 name: "Rex"
 version: "1.0.1.1"
 slug: "rex"
-description: "Rex terminal server for Home Assistant, reachable over your tailnet"
+description: "Rex server for Home Assistant, reachable over your tailnet"
 url: "https://github.com/dimitrieh/ha-rex"
 # The release workflow publishes the images there, and Home Assistant downloads
 # them. Without this line, Home Assistant builds the Dockerfile on the device,

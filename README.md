@@ -2,10 +2,10 @@
 
 <img src="rex/icon.png" width="96" alt="">
 
-A Home Assistant app (add-on) that makes your Home Assistant a host in
-[Rex](https://www.superlogical.com/rex/), the terminal from Superlogical. Your
-sessions run on Home Assistant, next to those on your other machines, and stay
-open when you disconnect.
+A Home Assistant app (add-on) that runs a
+[Rex](https://www.superlogical.com/rex/) server, which makes your Home
+Assistant a host in Rex. Your sessions run on Home Assistant, next to those on
+your other machines, and stay open when you disconnect.
 
 **New to Rex?** Start at
 [superlogical.com/rex](https://www.superlogical.com/rex/) to see what it is and

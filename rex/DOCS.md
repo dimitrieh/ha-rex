@@ -1,6 +1,6 @@
 # Rex
 
-Runs a [Rex](https://www.superlogical.com/rex/docs) terminal server inside Home
+Runs a [Rex](https://www.superlogical.com/rex/docs) server inside Home
 Assistant. By default Rex joins your tailnet as its own device, so you reach
 it from Rex on your Mac or iPhone without opening a port. It does not use the
 Tailscale app.
